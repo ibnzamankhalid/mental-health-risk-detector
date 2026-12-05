@@ -1,0 +1,17 @@
+{
+  "threshold": 0.5,
+  "accuracy": 0.779020979020979,
+  "precision": 0.7494089834515366,
+  "recall": 0.8590785907859079,
+  "f1": 0.8005050505050505,
+  "specificity": 0.6936416184971098,
+  "tp": 317,
+  "tn": 240,
+  "fp": 106,
+  "fn": 52,
+  "roc_auc": 0.8797640866582075,
+  "pr_auc": 0.8899260478164159,
+  "n_test": 715,
+  "dataset": "Dreaddit official test split",
+  "inference_seconds_cpu": 36.5
+}
