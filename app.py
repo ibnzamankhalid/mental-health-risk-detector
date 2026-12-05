@@ -136,9 +136,9 @@ stored or logged.</div>""",
 st.markdown(
     f"""
 <div class="hero">
-  <div class="blob b1"></div><div class="blob b2"></div>
-  <div class="eyebrow">✨ Explainable AI · NLP research project</div>
-  <h1>Understand the <span>stress</span><br>behind the words.</h1>
+  <div class="orb o1"></div><div class="orb o2"></div>
+  <div class="eyebrow">◆ Explainable AI · NLP Research</div>
+  <h1>Understand the <em class="gold-text">stress</em><br>behind the words.</h1>
   <p class="lead">MindScan reads a piece of writing, estimates how strongly it signals psychological stress
   with a fine-tuned BERT model, and shows you exactly which words drove that decision.</p>
   <div class="stats">
@@ -148,7 +148,7 @@ st.markdown(
     <div class="stat"><b>110M</b><small>BERT parameters</small></div>
   </div>
 </div>
-<div class="notice"><span style="font-size:1.3rem">💜</span><div><b>An educational research demo, not a medical
+<div class="notice"><span style="font-size:1.2rem;color:#d9b866">◆</span><div><b>An educational research demo, not a medical
 tool.</b> It was trained on Reddit posts labelled for <i>stress</i>, can be wrong, and cannot diagnose anyone. If you're
 struggling, please reach out to someone you trust or a helpline (see the sidebar).</div></div>
 """,
@@ -238,17 +238,17 @@ with tab_analyze:
             fig = go.Figure(go.Indicator(
                 mode="gauge+number",
                 value=risk * 100,
-                number={"suffix": "%", "valueformat": ".0f", "font": {"size": 44, "color": ui.INK}},
+                number={"suffix": "%", "valueformat": ".0f", "font": {"size": 52, "color": ui.GOLD_LIGHT, "family": "Cormorant Garamond, Georgia, serif"}},
                 gauge={
                     "shape": "angular",
                     "axis": {"range": [0, 100], "tickwidth": 0, "tickcolor": "rgba(0,0,0,0)",
                              "tickfont": {"color": ui.MUTED}},
                     "bar": {"color": ui.ROSE if flagged else ui.TEAL, "thickness": 0.32},
-                    "bgcolor": "#f1f5f9",
+                    "bgcolor": "rgba(255,255,255,.04)",
                     "borderwidth": 0,
                     "steps": [
-                        {"range": [0, threshold * 100], "color": "rgba(14,165,164,.12)"},
-                        {"range": [threshold * 100, 100], "color": "rgba(225,29,72,.10)"},
+                        {"range": [0, threshold * 100], "color": "rgba(95,211,196,.10)"},
+                        {"range": [threshold * 100, 100], "color": "rgba(241,122,140,.10)"},
                     ],
                     "threshold": {"line": {"color": ui.INK, "width": 4}, "thickness": 0.9,
                                   "value": threshold * 100},
@@ -274,7 +274,7 @@ with tab_analyze:
             figs.add_vline(x=threshold, line_dash="dot", line_color=ui.INK)
             figs.update_layout(yaxis={"autorange": "reversed", "title": ""}, coloraxis_showscale=False,
                                margin=dict(l=10, r=10, t=20, b=10), xaxis_title="Stress probability")
-            chart(figs, 130 + 46 * len(sdf))
+            chart(figs, 150 + 50 * len(sdf))
 
         if res["weights"]:
             st.markdown(ui.section("🔍", "Why did the model decide this?",
@@ -405,8 +405,8 @@ with tab_perf:
             z=cm, x=["Predicted calm", "Predicted stressed"], y=["Actually calm", "Actually stressed"],
             text=[[f"{m['tn']}<br><sub>true negatives</sub>", f"{m['fp']}<br><sub>false alarms</sub>"],
                   [f"{m['fn']}<br><sub>missed</sub>", f"{m['tp']}<br><sub>caught</sub>"]],
-            texttemplate="%{text}", textfont={"size": 20}, xgap=6, ygap=6,
-            colorscale=[[0, "#eef2ff"], [1, "#4338ca"]], showscale=False, hoverinfo="skip"))
+            texttemplate="%{text}", textfont={"size": 22, "family": "Cormorant Garamond, Georgia, serif", "color": "#f5f1e6"}, xgap=6, ygap=6,
+            colorscale=[[0, "#1a1f35"], [1, "#8a6d2c"]], showscale=False, hoverinfo="skip"))
         figc.update_layout(title="Confusion matrix", yaxis={"autorange": "reversed", "showgrid": False},
                            xaxis={"showgrid": False})
         chart(figc, 380)
@@ -415,12 +415,12 @@ with tab_perf:
         figr = go.Figure()
         figr.add_trace(go.Scatter(x=curves["fpr"], y=curves["tpr"], mode="lines", name="BERT",
                                   line=dict(color=ui.INDIGO, width=3), fill="tozeroy",
-                                  fillcolor="rgba(91,91,214,.10)"))
+                                  fillcolor="rgba(217,184,102,.10)"))
         figr.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Random guess",
                                   line=dict(dash="dot", color="#94a3b8")))
         figr.add_trace(go.Scatter(x=[curves["fpr"][idx]], y=[curves["tpr"][idx]], mode="markers",
                                   name=f"Threshold {threshold:.2f}",
-                                  marker=dict(size=16, color=ui.ROSE, line=dict(color="#fff", width=3))))
+                                  marker=dict(size=16, color=ui.ROSE, line=dict(color="#0d1020", width=3))))
         figr.update_layout(title=f"ROC curve · AUC {meta['roc_auc']:.3f}", xaxis_title="False positive rate",
                            yaxis_title="True positive rate", legend=dict(x=0.5, y=0.08))
         chart(figr, 380)
@@ -431,7 +431,7 @@ with tab_perf:
                               for t in np.linspace(0.05, 0.95, 19)])
         figt = go.Figure()
         for name, label, color in [("precision", "Precision", ui.INDIGO), ("recall", "Recall", ui.TEAL),
-                                   ("f1", "F1", ui.AMBER)]:
+                                   ("f1", "F1", ui.VIOLET)]:
             figt.add_trace(go.Scatter(x=sweep["threshold"], y=sweep[name], name=label, mode="lines",
                                       line=dict(color=color, width=3, shape="spline")))
         figt.add_vline(x=threshold, line_dash="dot", line_color=ui.ROSE)
@@ -446,7 +446,7 @@ with tab_perf:
         figk.add_trace(go.Scatter(x=cal["mean_pred"], y=cal["frac_pos"], mode="lines+markers", name="MindScan",
                                   line=dict(color=ui.VIOLET, width=3),
                                   marker=dict(size=8 + cal["count"] / cal["count"].max() * 16, color=ui.VIOLET,
-                                              line=dict(color="#fff", width=2)),
+                                              line=dict(color="#0d1020", width=2)),
                                   text=cal["count"],
                                   hovertemplate="predicted %{x:.2f}<br>actual %{y:.2f}<br>n=%{text}<extra></extra>"))
         figk.update_layout(title="Calibration: can you trust the %?", xaxis_title="Predicted probability",
@@ -463,7 +463,7 @@ with tab_perf:
                   text=[f"{a_ * 100:.0f}%  ·  n={n}" for a_, n in zip(by["accuracy"], by["posts"])],
                   color="accuracy", color_continuous_scale=[ui.ROSE, ui.AMBER, ui.TEAL], range_color=[0.6, 0.95],
                   range_x=[0, 1])
-    figs.update_traces(textposition="inside", insidetextanchor="end", textfont_color="#fff", marker_line_width=0)
+    figs.update_traces(textposition="inside", insidetextanchor="end", textfont_color="#0d1020", marker_line_width=0)
     figs.update_layout(coloraxis_showscale=False, yaxis_title="", xaxis_title="Accuracy", margin=dict(t=20))
     chart(figs, 420)
 
@@ -476,10 +476,10 @@ with tab_perf:
         "F1": [0.654, 0.728, 0.754, 0.763, 0.777, meta["f1"]],
     })
     figb = go.Figure()
-    figb.add_trace(go.Bar(x=comp["Model"], y=comp["Accuracy"], name="Accuracy", marker_color="#c7d2fe",
+    figb.add_trace(go.Bar(x=comp["Model"], y=comp["Accuracy"], name="Accuracy", marker_color="rgba(243,226,179,.28)",
                           text=[f"{v:.2f}" for v in comp["Accuracy"]], textposition="outside"))
     figb.add_trace(go.Bar(x=comp["Model"], y=comp["F1"], name="F1", text=[f"{v:.2f}" for v in comp["F1"]],
-                          textposition="outside", marker_color=[ui.INDIGO] * 5 + [ui.VIOLET]))
+                          textposition="outside", marker_color=["#8a7a55"] * 5 + [ui.GOLD]))
     figb.update_layout(barmode="group", yaxis=dict(range=[0.5, 0.86], title="Score"), bargap=0.25,
                        legend=dict(orientation="h", y=1.1, x=0), margin=dict(t=40))
     chart(figb, 380)
@@ -535,7 +535,7 @@ with tab_about:
                            "without consent.", "#ede9fe"), unsafe_allow_html=True)
 
 st.markdown(
-    """<div class="footer">Built with 💜 by <b>CSE 445 Group 9</b>, North South University · BERT + LIME + Streamlit<br>
+    """<div class="footer"><span class="brand">MindScan</span>Crafted by <b>CSE 445 Group 9</b>, North South University · BERT + LIME + Streamlit<br>
 Not a substitute for professional help. In an emergency call <b>999</b> (Bangladesh) or your local emergency number.
 </div>""",
     unsafe_allow_html=True,
