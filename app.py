@@ -12,10 +12,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from mh import coach, journal, ui
+from mh import checkin, coach, journal, ui
 from mh.explain import highlight_html, lime_explain, top_words
 from mh.metrics import calibration_bins, metrics_at_threshold, roc_pr_curves
 from mh.model import RiskModel, resolve_model_source, split_sentences
+from mh.pdf_report import build_pdf_report
 from mh.report import build_report
 from mh.safety import FIND_A_HELPLINE, HIGH_RISK, RESOURCES, detect_crisis_language
 from mh.speech import DEFAULT_MODEL as DEFAULT_STT_MODEL
@@ -206,8 +207,8 @@ struggling, please reach out to someone you trust or a helpline (see the sidebar
     unsafe_allow_html=True,
 )
 
-tab_analyze, tab_journal, tab_coach, tab_batch, tab_perf, tab_about = st.tabs(
-    ["🔍  Analyze", "📔  Mood journal", "🧘  Coach", "📂  Batch", "📊  Performance", "💡  How it works"]
+tab_analyze, tab_checkin, tab_journal, tab_coach, tab_batch, tab_perf, tab_about = st.tabs(
+    ["🔍  Analyze", "💬  Check-in", "📔  Mood journal", "🧘  Coach", "📂  Batch", "📊  Performance", "💡  How it works"]
 )
 
 EXAMPLES = {
@@ -340,13 +341,28 @@ with tab_analyze:
 
         st.markdown("")
         b1, b2 = st.columns(2, gap="small")
-        b1.download_button(
-            "📥 Download full report",
-            build_report(res["text"], risk, threshold, res["weights"], res["sentences"], crisis),
-            file_name="mindscan_report.txt",
-            mime="text/plain",
-            width="stretch",
-        )
+        country = st.session_state.get("country", "Bangladesh")
+        pdf_key = (threshold, country)
+        if res.get("pdf_key") != pdf_key:
+            try:
+                res["pdf"] = build_pdf_report(
+                    res["text"], risk, threshold, res["weights"], res["sentences"], crisis,
+                    country=country, metrics=meta,
+                )
+            except Exception:  # never block the user: fall back to the plain-text report
+                res["pdf"] = None
+            res["pdf_key"] = pdf_key
+        if res["pdf"]:
+            b1.download_button(
+                "📄 Download PDF report", res["pdf"], file_name="MindScan_report.pdf",
+                mime="application/pdf", width="stretch", type="primary",
+            )
+        else:
+            b1.download_button(
+                "📥 Download report",
+                build_report(res["text"], risk, threshold, res["weights"], res["sentences"], crisis),
+                file_name="mindscan_report.txt", mime="text/plain", width="stretch",
+            )
         if b2.button("📔 Save to my mood journal", width="stretch", disabled=res.get("saved", False)):
             save_to_journal(res["text"], risk)
             res["saved"] = True
@@ -361,6 +377,161 @@ with tab_analyze:
                                "score up or down.", "#fdf2f8"), unsafe_allow_html=True)
         f3.markdown(ui.feature("💙", "Safety first", "Crisis language always surfaces real helplines, whatever "
                                "the model says.", "#ecfeff"), unsafe_allow_html=True)
+
+
+# --------------------------------------------------------------------------- #
+# Tab: Smart check-in
+# --------------------------------------------------------------------------- #
+def _score_text(text: str) -> float | None:
+    """BERT stress score for a typed answer (None for very short answers)."""
+    if len(text.split()) < 3:
+        return None
+    try:
+        return get_model().risk_score(text)
+    except Exception:
+        return None
+
+
+def _ci_start(post: str):
+    model = get_model()
+    with st.spinner("Reading your post and preparing your questions…"):
+        risk = model.risk_score(post)
+        sents = split_sentences(post)
+        sent_scores = list(zip(sents, model.predict_proba(sents)[:, 1].tolist())) if len(sents) > 1 else []
+    crisis = detect_crisis_language(post)
+    questions = checkin.build_questions(post, risk, sent_scores)
+    if crisis:
+        opener = ("Before anything else: some of what you wrote sounds really painful, and **your safety matters "
+                  "most**. Please reach out to one of the helplines below or someone you trust. If you'd like, we can "
+                  "still go through a few questions together.")
+    elif risk >= 0.65:
+        opener = "Thank you for sharing that. It sounds like a lot is going on. Let's look at it together, one question at a time."
+    elif risk >= 0.35:
+        opener = "Thanks for sharing. I'd like to understand a bit more with a few quick questions."
+    else:
+        opener = "Thanks for sharing. You sound fairly steady. A few quick questions will help me get the full picture."
+    msgs = [{"role": "user", "text": post},
+            {"role": "assistant", "text": opener, "panel": "strong" if crisis else None},
+            {"role": "assistant", "text": questions[0]["text"]}]
+    st.session_state.checkin = {"post": post, "post_risk": risk, "crisis": crisis, "questions": questions,
+                                "answers": [], "msgs": msgs, "result": None, "saved": False}
+
+
+def _ci_answer(answer: str):
+    ci = st.session_state.checkin
+    q = ci["questions"][len(ci["answers"])]
+    is_option = any(answer.strip().lower() == label.lower() for label, _ in q["options"])
+    scored = checkin.score_answer(q, answer, None if is_option else _score_text(answer))
+    ci["answers"].append(scored)
+    ci["msgs"].append({"role": "user", "text": answer})
+    ci["msgs"].append({"role": "assistant", "text": checkin.reaction(scored, len(ci["answers"]), open_answer=not is_option),
+                       "panel": "strong" if scored["crisis"] else None})
+    if len(ci["answers"]) < len(ci["questions"]):
+        ci["msgs"].append({"role": "assistant", "text": ci["questions"][len(ci["answers"])]["text"]})
+    else:
+        ci["result"] = checkin.combine(ci["post_risk"], ci["answers"])
+        ci["msgs"].append({"role": "assistant", "text": "That's all my questions. Thank you for taking a moment to "
+                           "check in with yourself. Here is what I noticed. 👇"})
+
+
+with tab_checkin:
+    st.markdown(ui.section("💬", "Smart check-in",
+                           "Share what's on your mind. MindScan asks a few questions about it, then reads your stress "
+                           "level from your post and your answers."),
+                unsafe_allow_html=True)
+    ci = st.session_state.get("checkin")
+
+    if not ci:
+        st.markdown(
+            '<div class="notice"><span style="font-size:1.1rem;color:#d9b866">🔒</span><div><b>Private.</b> Your post '
+            "and answers stay in this browser tab and are never stored. The questions are generated from what you write: "
+            "the topics you mention, the words you use and the sentence with the strongest stress signal.</div></div>",
+            unsafe_allow_html=True,
+        )
+        with st.expander("🎙️ Speak instead of typing"):
+            st.caption("Record up to 60 seconds in English. The text appears in the box below.")
+            voice_to_text(st.audio_input("Record post", key="checkin_audio", label_visibility="collapsed"),
+                          "checkin_audio_sig", "checkin_text")
+        post = st.text_area("Your post", key="checkin_text", height=150, max_chars=MAX_CHARS,
+                            label_visibility="collapsed",
+                            placeholder="e.g. My exams start next week and I can't focus. My parents keep asking about "
+                                        "my results and I feel like I'm letting everyone down…")
+        if st.button("💬 Start my check-in", type="primary"):
+            if len(post.split()) < 4:
+                st.warning("Write at least a sentence so the questions can be about your situation.")
+            else:
+                _ci_start(post[:MAX_CHARS])
+                st.rerun()
+    else:
+        total = len(ci["questions"])
+        for m in ci["msgs"]:
+            with st.chat_message(m["role"], avatar="💬" if m["role"] == "assistant" else "🙂"):
+                st.markdown(m["text"])
+                if m.get("panel") == "strong":
+                    support_card(strong=True)
+
+        if ci["result"] is None:
+            i = len(ci["answers"])
+            q = ci["questions"][i]
+            st.markdown(ui.checkin_progress(i, total), unsafe_allow_html=True)
+            if q["options"]:
+                st.caption("Tap an answer, or type your own below.")
+                opts = st.columns(len(q["options"]), gap="small")
+                for col, (label, _score) in zip(opts, q["options"]):
+                    if col.button(label, key=f"ci_opt_{i}_{label}", width="stretch"):
+                        _ci_answer(label)
+                        st.rerun()
+            with st.expander("🎙️ Answer by voice"):
+                voice_to_text(st.audio_input("Record answer", key=f"ci_audio_{i}", label_visibility="collapsed"),
+                              f"ci_audio_sig_{i}", "ci_voice_answer")
+            spoken = st.session_state.pop("ci_voice_answer", None)
+            typed = st.chat_input(q.get("hint") or "Type your answer…", key="ci_input")
+            if spoken or typed:
+                _ci_answer((spoken or typed)[:MAX_CHARS])
+                st.rerun()
+            if st.button("↺ Start over", key="ci_restart_mid"):
+                st.session_state.checkin = None
+                st.rerun()
+        else:
+            res = ci["result"]
+            st.markdown(ui.checkin_progress(total, total), unsafe_allow_html=True)
+            safety_response(res["overall"], res["crisis"] or ci["crisis"], threshold)
+            st.markdown(ui.section("🎯", "Your check-in result"), unsafe_allow_html=True)
+            r1, r2 = st.columns([1, 1.15], gap="large")
+            with r1:
+                st.markdown(ui.checkin_result_card(res["overall"], res["level"], res["post"], res["answers"],
+                                                   threshold), unsafe_allow_html=True)
+            with r2:
+                prof = res["profile"]
+                if prof:
+                    names = list(prof)
+                    vals = [prof[n] * 100 for n in names]
+                    figp = go.Figure(go.Bar(
+                        x=vals, y=names, orientation="h", text=[f"{v:.0f}%" for v in vals], textposition="outside",
+                        marker=dict(color=[ui.ROSE if v >= threshold * 100 else ui.TEAL for v in vals],
+                                    line=dict(width=0)),
+                        hovertemplate="%{y}: %{x:.0f}%<extra></extra>",
+                    ))
+                    figp.add_vline(x=threshold * 100, line_dash="dot", line_color=ui.GOLD_LIGHT)
+                    figp.update_layout(title="Where the stress shows up", xaxis=dict(range=[0, 112], ticksuffix="%"),
+                                       yaxis=dict(autorange="reversed", automargin=True),
+                                       margin=dict(l=130, r=20, t=50, b=55), showlegend=False)
+                    chart(figp, 330)
+            st.markdown(ui.section("🔎", "What I noticed"), unsafe_allow_html=True)
+            st.markdown("".join(ui.insight(t) for t in res["insights"]), unsafe_allow_html=True)
+            if res["overall"] >= threshold or res["crisis"] or ci["crisis"]:
+                coach_suggestions(res["overall"], ci["post"] + " " + " ".join(a["answer"] for a in ci["answers"]),
+                                  "checkin")
+            st.markdown("")
+            k1, k2 = st.columns(2, gap="small")
+            if k1.button("📔 Save to my mood journal", key="ci_save", width="stretch", disabled=ci["saved"]):
+                save_to_journal("[check-in] " + ci["post"], res["overall"])
+                ci["saved"] = True
+                st.toast("Saved to your mood journal.")
+                st.rerun()
+            if k2.button("🔄 Start a new check-in", key="ci_restart", width="stretch"):
+                st.session_state.checkin = None
+                st.rerun()
 
 
 # --------------------------------------------------------------------------- #
@@ -755,7 +926,10 @@ with tab_about:
             + ui.step(6, "Coach & journal", "A built-in, rule-based coach suggests breathing, grounding, meditation and "
                       "sleep techniques. The mood journal tracks your stress trend; entries stay in your browser.")
             + ui.step(7, "Voice", "Speak instead of typing: your recording is transcribed by OpenAI's Whisper "
-                      "(tiny English model) running inside the app, then analysed like typed text."),
+                      "(tiny English model) running inside the app, then analysed like typed text.")
+            + ui.step(8, "Smart check-in", "After you share a post, MindScan asks five questions built from your own "
+                      "words and topics. Tap answers have fixed scores, typed answers are scored by BERT, and the "
+                      "result blends your post (35%) with your answers (65%)."),
             unsafe_allow_html=True,
         )
     with right:

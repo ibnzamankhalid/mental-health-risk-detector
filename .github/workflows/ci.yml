@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install light test dependencies
-        run: pip install numpy pandas pytest ruff
+        run: pip install numpy pandas reportlab pytest ruff
       - name: Lint
         run: ruff check . --select E,F,I --line-length 120 --ignore E501
       - name: Unit tests

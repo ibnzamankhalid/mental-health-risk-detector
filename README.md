@@ -29,6 +29,8 @@
 | 🧩 | **Sentence-by-sentence scores.** See which part of a longer text carries the signal. |
 | 🖍️ | **Explainable AI.** LIME highlights each word in red (toward stress) or blue (away from stress). |
 | 💙 | **Crisis support.** Crisis language or a very high stress score (≥ 90%) instantly shows tap-to-call helplines (Bangladesh first, country selector for others), whatever the model says. |
+| 💬 | **Smart check-in.** Share a post (typed or spoken) and MindScan asks five follow-up questions built from your own words and topics: it quotes your most stressed sentence, asks how heavy, how long, how much control and support you have. The final stress level blends your post (35%) and your answers (65%), with a per-dimension chart and personal insights. |
+| 📄 | **Professional PDF report.** A two-page navy and gold report with a score gauge, highlighted words, sentence scores, coach tips and local helplines. |
 | 📔 | **Mood journal.** Daily entries with mood + automatic stress score, daily/weekly/monthly trend charts, streaks, CSV backup and restore. Entries never leave the browser session. |
 | 🧘 | **Wellbeing coach.** A private, rule-based coach that suggests box breathing (animated), 5-4-3-2-1 grounding, mindfulness, sleep and study-stress techniques, and answers in a chat. |
 | 🎙️ | **Voice input.** Record instead of typing. Speech is transcribed by Whisper (tiny, English) inside the app and analysed. |
@@ -43,6 +45,10 @@
 | Analysis + explanation | Model performance dashboard |
 |---|---|
 | ![analysis](docs/screenshots/analysis.png) | ![performance](docs/screenshots/performance.png) |
+
+| Smart check-in | |
+|---|---|
+| ![check-in](docs/screenshots/checkin.png) | |
 
 | Mood journal | Wellbeing coach |
 |---|---|
