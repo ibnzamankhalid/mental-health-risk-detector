@@ -221,12 +221,22 @@ section[data-testid="stSidebar"] .sb-card.sos { border-color:rgba(241,122,140,.4
 .footer .links a { color:#f3e2b3 !important; text-decoration:none; margin:0 .5rem; font-weight:600; }
 .footer .brand { font-family:'Cormorant Garamond', Georgia, serif; font-size:1.5rem; color:#f5f1e6; display:block; margin-bottom:.3rem; }
 
+/* ---------- Robust text & number rendering (v4.1) ---------- */
+.hero h1, .hero h1 *, .section-title h3, .feature h4 {
+  word-break: keep-all !important; overflow-wrap: normal !important; hyphens: none !important; -webkit-hyphens: none !important; }
+.hero .stat b, .result .score, .step .n, .srow .sval, .meter,
+div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] *, div[data-testid="stMetricDelta"] * {
+  font-family: 'Manrope', 'Segoe UI', Roboto, Arial, sans-serif !important;
+  font-variant-numeric: lining-nums tabular-nums !important; font-feature-settings: "lnum" 1, "tnum" 1 !important; }
+/* any digits that still land in the serif font are shown as normal lining numbers */
+.hero h1, .section-title h3, .feature h4, .footer .brand, .sb-brand { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
+
 /* ---------- Phones & small tablets ---------- */
 @media (max-width: 768px) {
   .block-container { padding: 1rem .9rem 6rem !important; }   /* extra bottom space for Streamlit's hosting badge */
   .hero { padding: 1.6rem 1.25rem 1.4rem; border-radius: 22px; }
   .hero .eyebrow { font-size:.6rem; letter-spacing:.14em; padding:.35rem .75rem; white-space:nowrap; }
-  .hero h1 { font-size: clamp(2rem, 9.5vw, 2.6rem); margin:.9rem 0 .6rem; }
+  .hero h1 { font-size: clamp(1.75rem, 8.6vw, 2.5rem) !important; line-height:1.12 !important; margin:.9rem 0 .6rem; }
   .hero p.lead { font-size:.95rem; line-height:1.6; margin-bottom:1.2rem; }
   .hero .stats { display:grid; grid-template-columns: 1fr 1fr; gap:1rem .8rem; }
   .hero .stat { border-right:none; margin:0; padding:0; }
@@ -241,6 +251,11 @@ section[data-testid="stSidebar"] .sb-card.sos { border-color:rgba(241,122,140,.4
   .feature h4 { font-size:1.25rem; }
   div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] * { font-size:1.45rem !important; }
   .footer { padding:1.2rem .4rem 2rem; }
+}
+@media (max-width: 380px) {
+  .hero { padding: 1.3rem 1rem 1.2rem; }
+  .hero h1 { font-size: 1.7rem !important; }
+  .hero .eyebrow { font-size:.55rem; letter-spacing:.1em; }
 }
 </style>
 """
