@@ -277,8 +277,21 @@ div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] *, div[data-t
 .tech ol { margin:.2rem 0 0 1.1rem; padding:0; color:#d9d6e3; font-size:.92rem; line-height:1.65; }
 .tech ol b { color:#f3e2b3; }
 .coach-note { color:#9aa0b4; font-size:.8rem; }
+/* ---------- Smart check-in ---------- */
+.ci-progress { display:flex; align-items:center; gap:.45rem; margin:.3rem 0 .6rem; color:#9aa0b4; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; }
+.ci-progress i { width:26px; height:6px; border-radius:6px; background:rgba(255,255,255,.1); display:inline-block; }
+.ci-progress i.on { background:linear-gradient(90deg,#f3e2b3,#d9b866); }
+.ci-split { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; margin-top:1rem; }
+.ci-split div { border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:.6rem .8rem; background:rgba(255,255,255,.03); }
+.ci-split b { font-family:'Manrope', system-ui, sans-serif; font-size:1.35rem; color:#f5f1e6; display:block; }
+.ci-split small { color:#9aa0b4; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; }
+.insight { border-left:3px solid #d9b866; background:rgba(217,184,102,.06); border-radius:0 14px 14px 0; padding:.7rem 1rem; margin:.5rem 0; color:#e8e6f0; font-size:.95rem; }
+.insight b { color:#f3e2b3; }
 div[data-testid="stChatMessage"] { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); border-radius:18px; }
 div[data-testid="stAudioInput"] { border-radius:16px; }
+div[data-testid="stChatMessage"]:has([aria-label="Chat message from user"]) { background:rgba(217,184,102,.08);
+  border-color:rgba(217,184,102,.28); margin-left:min(12%, 4rem); max-width:calc(100% - min(12%, 4rem)); }
+div[data-testid="stChatMessage"]:has([aria-label="Chat message from assistant"]) { max-width:calc(100% - min(12%, 4rem)); }
 
 /* ---------- Phones & small tablets ---------- */
 @media (max-width: 768px) {
@@ -395,6 +408,31 @@ def technique_card(t: dict) -> str:
     steps = "".join(f"<li>{fmt(st)}</li>" for st in t["steps"])
     return (f'<div class="tech"><h4>{t["icon"]} {html.escape(t["title"])}</h4>'
             f'<div class="why">{html.escape(t["why"])}</div><ol>{steps}</ol></div>')
+
+def checkin_progress(done: int, total: int) -> str:
+    bars = "".join(f'<i class="{"on" if k < done else ""}"></i>' for k in range(total))
+    label = f"Question {min(done + 1, total)} of {total}" if done < total else "Check-in complete"
+    return f'<div class="ci-progress">{bars}<span>{label}</span></div>'
+
+
+def checkin_result_card(overall: float, level: str, post: float, answers: float | None, threshold: float) -> str:
+    flagged = overall >= threshold
+    ans = "—" if answers is None else f"{answers * 100:.0f}%"
+    return f"""
+<div class="result {'risk' if flagged else 'ok'}">
+  <span class="chip">{'◆' if flagged else '◇'} Check-in result</span><span class="chip">{level} stress</span>
+  <div class="score">{overall * 100:.0f}%</div>
+  <div class="sub">OVERALL STRESS LEVEL · POST + ANSWERS</div>
+  <div class="meter"><i style="width:{overall * 100:.1f}%"></i><em style="left:calc({threshold * 100:.1f}% - 1px)"></em></div>
+  <div class="ci-split"><div><small>Your post</small><b>{post * 100:.0f}%</b></div>
+  <div><small>Your answers</small><b>{ans}</b></div></div>
+  <p>Combines what you wrote first (35%) with your answers (65%). It's a reflection aid, not a diagnosis.</p>
+</div>"""
+
+
+def insight(text: str) -> str:
+    return '<div class="insight">' + re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text)) + "</div>"
+
 
 def register_plotly_template() -> None:
     axis = dict(gridcolor=GRID, zerolinecolor=GRID, linecolor="rgba(255,255,255,.12)", automargin=True,
