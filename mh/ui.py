@@ -68,14 +68,15 @@ h1, h2, h3, h4 { color: #f5f1e6; }
 .hero .eyebrow { display:inline-flex; gap:.5rem; align-items:center; font-size:.72rem; font-weight:600; letter-spacing:.22em;
   text-transform:uppercase; color:#f3e2b3; border:1px solid rgba(217,184,102,.45); padding:.45rem 1rem; border-radius:999px;
   background: rgba(217,184,102,.08); position:relative; }
-.hero h1 { font-family:'Cormorant Garamond', Georgia, serif !important; color:#f5f1e6; font-size:3.8rem; font-weight:600;
-  line-height:1.02; margin:1.1rem 0 .8rem; letter-spacing:-.01em; position:relative; }
+.hero h1 { font-family:'Cormorant Garamond', Georgia, serif !important; color:#f5f1e6; font-size:clamp(2.1rem, 7vw, 3.8rem); font-weight:600;
+  line-height:1.05; margin:1.1rem 0 .8rem; letter-spacing:-.01em; position:relative;
+  word-break:normal !important; overflow-wrap:normal !important; hyphens:none; }
 .hero h1 em { font-style: italic; font-family:'Cormorant Garamond', Georgia, serif !important; }
 .hero p.lead { font-size:1.06rem; max-width:620px; color:#c9c6d6; font-weight:300; margin:0 0 1.8rem; line-height:1.75; position:relative; }
 .hero .stats { display:flex; flex-wrap:wrap; gap:0; border-top:1px solid rgba(217,184,102,.22); padding-top:1.3rem; position:relative; }
 .hero .stat { padding:0 2rem 0 0; margin-right:2rem; border-right:1px solid rgba(217,184,102,.18); }
 .hero .stat:last-child { border-right:none; }
-.hero .stat b { display:block; font-family:'Cormorant Garamond', Georgia, serif; font-size:2.3rem; font-weight:600; color:#f3e2b3; line-height:1.1; }
+.hero .stat b { display:block; font-family:'Manrope', system-ui, sans-serif !important; font-variant-numeric: tabular-nums lining-nums; letter-spacing:-.01em; font-size:1.9rem; font-weight:700; color:#f3e2b3; line-height:1.1; }
 .hero .stat small { color:#9aa0b4; font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; }
 
 /* ---------- Notice ---------- */
@@ -128,7 +129,7 @@ div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display:none
   linear-gradient(150deg,#2a1420,#1a1222); border-color:rgba(241,122,140,.4); }
 .result.ok { background:radial-gradient(400px 200px at 100% 0%, rgba(95,211,196,.25), transparent 70%),
   linear-gradient(150deg,#0f2226,#111a24); border-color:rgba(95,211,196,.4); }
-.result .score { font-family:'Cormorant Garamond', Georgia, serif; font-size:4.4rem; font-weight:600; line-height:1; margin:.6rem 0 .2rem; }
+.result .score { font-family:'Manrope', system-ui, sans-serif !important; font-variant-numeric: tabular-nums lining-nums; letter-spacing:-.01em; font-size:3.6rem; font-weight:700; line-height:1; margin:.6rem 0 .2rem; }
 .result.risk .score { color:#ffc2cb; }
 .result.ok .score { color:#b9f3ea; }
 .result .chip { display:inline-block; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05);
@@ -159,7 +160,7 @@ div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display:none
 .step { display:flex; gap:1.1rem; align-items:flex-start; padding:1rem 0; border-bottom:1px solid rgba(255,255,255,.07); }
 .step:last-child { border-bottom:none; }
 .step .n { flex:0 0 46px; height:46px; border-radius:50%; display:grid; place-items:center; color:#f3e2b3;
-  font-family:'Cormorant Garamond', Georgia, serif; font-size:1.4rem; font-weight:600; border:1px solid rgba(217,184,102,.5); }
+  font-family:'Manrope', system-ui, sans-serif !important; font-variant-numeric: tabular-nums lining-nums; letter-spacing:-.01em; font-size:1.1rem; font-weight:700; border:1px solid rgba(217,184,102,.5); }
 .step h4 { margin:0 0 .2rem; padding:0; font-size:1.02rem; color:#f5f1e6; }
 .step p { margin:0; color:#9aa0b4; font-size:.92rem; }
 .step code { color:#f3e2b3; background:rgba(217,184,102,.1); }
@@ -180,8 +181,8 @@ div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display:none
 div[data-testid="stMetric"] { background:linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.015));
   border:1px solid rgba(255,255,255,.08); border-radius:18px; padding:1rem 1.1rem; }
 div[data-testid="stMetricLabel"] * { color:#9aa0b4 !important; letter-spacing:.1em; text-transform:uppercase; font-size:.7rem !important; }
-div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] * { font-family:'Cormorant Garamond', Georgia, serif !important;
-  font-weight:600; color:#f3e2b3 !important; font-size:2.2rem !important; }
+div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] * { font-family:'Manrope', system-ui, sans-serif !important; font-variant-numeric: tabular-nums lining-nums; letter-spacing:-.01em;
+  font-weight:700; color:#f3e2b3 !important; font-size:1.75rem !important; }
 div[data-testid="stPlotlyChart"] { background:linear-gradient(160deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
   border:1px solid rgba(255,255,255,.08); border-radius:22px; padding:.5rem .7rem; }
 div[data-testid="stFileUploader"] section { border-radius:18px; border:1px dashed rgba(217,184,102,.4); background:rgba(255,255,255,.02); }
@@ -205,7 +206,42 @@ section[data-testid="stSidebar"] .sb-card.sos { border-color:rgba(241,122,140,.4
 .footer { text-align:center; color:#6f7590; font-size:.82rem; margin-top:3rem; padding:1.6rem; border-top:1px solid rgba(217,184,102,.15);
   letter-spacing:.02em; }
 .footer b { color:#f3e2b3; }
+.footer .who { color:#c9c6d6; font-size:.95rem; margin:.2rem 0 .5rem; }
+.footer .who b { color:#f3e2b3; font-weight:700; white-space:nowrap; }
+.srows { padding:1rem 1.2rem; }
+.srow { display:grid; grid-template-columns: 1fr 52px; grid-template-areas: "t v" "b v"; gap:.35rem .9rem;
+  padding:.7rem 0; border-bottom:1px solid rgba(255,255,255,.07); align-items:center; }
+.srow:last-child { border-bottom:none; }
+.srow .stext { grid-area:t; color:#e8e6f0; font-size:.93rem; line-height:1.5; }
+.srow .sbar { grid-area:b; position:relative; height:6px; border-radius:999px; background:rgba(255,255,255,.08); }
+.srow .sbar i { position:absolute; left:0; top:0; bottom:0; border-radius:999px; }
+.srow .sbar em { position:absolute; top:-4px; width:2px; height:14px; background:rgba(245,241,230,.6); }
+.srow .sval { grid-area:v; text-align:right; font-weight:700; font-size:1.05rem; font-variant-numeric: tabular-nums; }
+.footer .tag { color:#9aa0b4; max-width:620px; margin:0 auto .7rem; line-height:1.6; }
+.footer .links a { color:#f3e2b3 !important; text-decoration:none; margin:0 .5rem; font-weight:600; }
 .footer .brand { font-family:'Cormorant Garamond', Georgia, serif; font-size:1.5rem; color:#f5f1e6; display:block; margin-bottom:.3rem; }
+
+/* ---------- Phones & small tablets ---------- */
+@media (max-width: 768px) {
+  .block-container { padding: 1rem .9rem 6rem !important; }   /* extra bottom space for Streamlit's hosting badge */
+  .hero { padding: 1.6rem 1.25rem 1.4rem; border-radius: 22px; }
+  .hero .eyebrow { font-size:.6rem; letter-spacing:.14em; padding:.35rem .75rem; white-space:nowrap; }
+  .hero h1 { font-size: clamp(2rem, 9.5vw, 2.6rem); margin:.9rem 0 .6rem; }
+  .hero p.lead { font-size:.95rem; line-height:1.6; margin-bottom:1.2rem; }
+  .hero .stats { display:grid; grid-template-columns: 1fr 1fr; gap:1rem .8rem; }
+  .hero .stat { border-right:none; margin:0; padding:0; }
+  .hero .stat b { font-size:1.5rem; }
+  .notice { font-size:.85rem; padding:.85rem .9rem; }
+  div[data-testid="stTabs"] [role="tablist"] { width:100%; overflow-x:auto; flex-wrap:nowrap; border-radius:16px; scrollbar-width:none; }
+  div[data-testid="stTabs"] [role="tab"] { padding:.5rem .85rem !important; white-space:nowrap; flex:0 0 auto; }
+  div[data-testid="stTabs"] [role="tab"] * { font-size:.82rem !important; }
+  .section-title h3 { font-size:1.45rem; }
+  .result { padding:1.2rem 1.2rem; }
+  .result .score { font-size:2.8rem; }
+  .feature h4 { font-size:1.25rem; }
+  div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] * { font-size:1.45rem !important; }
+  .footer { padding:1.2rem .4rem 2rem; }
+}
 </style>
 """
 
@@ -227,6 +263,20 @@ def word_pills(words, kind: str) -> str:
     if not words:
         return '<span style="color:#6f7590">none</span>'
     return f'<div class="words {kind}">' + "".join(f"<span>{html.escape(w)}</span>" for w, _ in words) + "</div>"
+
+
+def sentence_rows(sentences, threshold: float) -> str:
+    """Responsive per-sentence score bars (works on phones, unlike a chart with long axis labels)."""
+    rows = []
+    for text, risk in sentences:
+        color = ROSE if risk >= threshold else TEAL
+        rows.append(
+            f'<div class="srow"><div class="stext">{html.escape(text)}</div>'
+            f'<div class="sbar"><i style="width:{risk * 100:.1f}%;background:{color}"></i>'
+            f'<em style="left:calc({threshold * 100:.1f}% - 1px)"></em></div>'
+            f'<div class="sval" style="color:{color}">{risk * 100:.0f}%</div></div>'
+        )
+    return '<div class="card srows">' + "".join(rows) + "</div>"
 
 
 def result_card(risk: float, threshold: float) -> str:
@@ -251,7 +301,7 @@ def register_plotly_template() -> None:
     t = go.layout.Template()
     t.layout = go.Layout(
         font=dict(family="Manrope, system-ui, sans-serif", color="#c9c6d6", size=13),
-        title=dict(font=dict(family="Cormorant Garamond, Georgia, serif", size=22, color=INK), x=0.02, xanchor="left"),
+        title=dict(font=dict(family="Manrope, system-ui, sans-serif", size=16, color=INK), x=0.02, xanchor="left"),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         colorway=SERIES,

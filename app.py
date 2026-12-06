@@ -27,7 +27,7 @@ st.set_page_config(
     page_title="MindScan · Explainable Stress Detection",
     page_icon="🧠",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 st.markdown(ui.CSS, unsafe_allow_html=True)
 ui.register_plotly_template()
@@ -238,7 +238,7 @@ with tab_analyze:
             fig = go.Figure(go.Indicator(
                 mode="gauge+number",
                 value=risk * 100,
-                number={"suffix": "%", "valueformat": ".0f", "font": {"size": 52, "color": ui.GOLD_LIGHT, "family": "Cormorant Garamond, Georgia, serif"}},
+                number={"suffix": "%", "valueformat": ".0f", "font": {"size": 44, "color": ui.GOLD_LIGHT, "family": "Manrope, system-ui, sans-serif"}},
                 gauge={
                     "shape": "angular",
                     "axis": {"range": [0, 100], "tickwidth": 0, "tickcolor": "rgba(0,0,0,0)",
@@ -263,18 +263,7 @@ with tab_analyze:
         if res["sentences"]:
             st.markdown(ui.section("🧩", "Sentence by sentence", "Which parts of your text carry the signal"),
                         unsafe_allow_html=True)
-            sdf = pd.DataFrame(res["sentences"], columns=["Sentence", "Risk"])
-            sdf["Short"] = [s if len(s) < 70 else s[:67] + "…" for s in sdf["Sentence"]]
-            figs = px.bar(
-                sdf, x="Risk", y="Short", orientation="h", range_x=[0, 1],
-                color="Risk", color_continuous_scale=[ui.TEAL, ui.AMBER, ui.ROSE], range_color=[0, 1],
-                hover_data={"Sentence": True, "Short": False},
-            )
-            figs.update_traces(marker_line_width=0, width=0.6)
-            figs.add_vline(x=threshold, line_dash="dot", line_color=ui.INK)
-            figs.update_layout(yaxis={"autorange": "reversed", "title": ""}, coloraxis_showscale=False,
-                               margin=dict(l=10, r=10, t=20, b=10), xaxis_title="Stress probability")
-            chart(figs, 150 + 50 * len(sdf))
+            st.markdown(ui.sentence_rows(res["sentences"], threshold), unsafe_allow_html=True)
 
         if res["weights"]:
             st.markdown(ui.section("🔍", "Why did the model decide this?",
@@ -405,7 +394,7 @@ with tab_perf:
             z=cm, x=["Predicted calm", "Predicted stressed"], y=["Actually calm", "Actually stressed"],
             text=[[f"{m['tn']}<br><sub>true negatives</sub>", f"{m['fp']}<br><sub>false alarms</sub>"],
                   [f"{m['fn']}<br><sub>missed</sub>", f"{m['tp']}<br><sub>caught</sub>"]],
-            texttemplate="%{text}", textfont={"size": 22, "family": "Cormorant Garamond, Georgia, serif", "color": "#f5f1e6"}, xgap=6, ygap=6,
+            texttemplate="%{text}", textfont={"size": 20, "family": "Manrope, system-ui, sans-serif", "color": "#f5f1e6"}, xgap=6, ygap=6,
             colorscale=[[0, "#1a1f35"], [1, "#8a6d2c"]], showscale=False, hoverinfo="skip"))
         figc.update_layout(title="Confusion matrix", yaxis={"autorange": "reversed", "showgrid": False},
                            xaxis={"showgrid": False})
@@ -535,8 +524,15 @@ with tab_about:
                            "without consent.", "#ede9fe"), unsafe_allow_html=True)
 
 st.markdown(
-    """<div class="footer"><span class="brand">MindScan</span>Crafted by <b>CSE 445 Group 9</b>, North South University · BERT + LIME + Streamlit<br>
-Not a substitute for professional help. In an emergency call <b>999</b> (Bangladesh) or your local emergency number.
+    """<div class="footer">
+<span class="brand">MindScan</span>
+<div class="who">Designed, engineered &amp; deployed by <b>Khalid Ibn Zaman</b></div>
+<div class="tag">An end-to-end explainable-AI project: from fine-tuning a BERT language model on real-world data to
+shipping a transparent, privacy-first web application.</div>
+<div class="links"><a href="https://github.com/ibnzamankhalid/mental-health-risk-detector" target="_blank">GitHub</a>·
+<a href="https://huggingface.co/khalid2847/mindscan-bert-dreaddit" target="_blank">Model on Hugging Face</a></div>
+<div style="margin-top:.9rem">Not a substitute for professional help. In an emergency call <b>999</b> (Bangladesh) or your
+local emergency number.</div>
 </div>""",
     unsafe_allow_html=True,
 )
