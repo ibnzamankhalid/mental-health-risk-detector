@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 
@@ -11,12 +12,14 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from mh import ui
+from mh import coach, journal, ui
 from mh.explain import highlight_html, lime_explain, top_words
 from mh.metrics import calibration_bins, metrics_at_threshold, roc_pr_curves
 from mh.model import RiskModel, resolve_model_source, split_sentences
 from mh.report import build_report
-from mh.safety import FIND_A_HELPLINE, RESOURCES, detect_crisis_language
+from mh.safety import FIND_A_HELPLINE, HIGH_RISK, RESOURCES, detect_crisis_language
+from mh.speech import DEFAULT_MODEL as DEFAULT_STT_MODEL
+from mh.speech import Transcriber
 
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "assets"
@@ -69,23 +72,68 @@ def get_model():
         st.stop()
 
 
-def support_card(crisis: bool = False):
-    bd = RESOURCES["Bangladesh"]
-    opener = "It sounds like you might be going through something really painful. " if crisis else ""
-    st.markdown(
-        f"""
-<div class="support">
-<b class="t">💙 You don't have to go through this alone.</b>
-<div style="margin-top:.3rem">{opener}If you are in immediate danger, call <b>999</b> (Bangladesh) or your local
-emergency number. To talk to someone now:</div>
-<ul>
-<li><b>{bd[1][0]}</b>: {bd[1][1]}</li>
-<li><b>{bd[2][0]}</b>: {bd[2][1]} ({bd[2][2]})</li>
-<li>Anywhere in the world: <a href="{FIND_A_HELPLINE}" target="_blank">findahelpline.com</a></li>
-</ul>
-</div>""",
-        unsafe_allow_html=True,
-    )
+def support_card(strong: bool = True, reason: str = ""):
+    """Tap-to-call helpline panel for the visitor's chosen country (Bangladesh first)."""
+    country = st.session_state.get("country", "Bangladesh")
+    st.markdown(ui.crisis_panel(RESOURCES, country, FIND_A_HELPLINE, strong=strong, reason=reason),
+                unsafe_allow_html=True)
+
+
+def safety_response(risk: float | None, crisis: list[str], threshold: float):
+    """One place that decides how loudly to show help: crisis words > very high stress > flagged."""
+    if crisis:
+        support_card(strong=True)
+    elif risk is not None and risk >= HIGH_RISK:
+        support_card(strong=False, reason=f"stress score {risk * 100:.0f}%")
+    elif risk is not None and risk >= threshold:
+        with st.expander("💙 Support resources"):
+            support_card(strong=False)
+
+
+@st.cache_resource(show_spinner="Loading the speech-to-text model (first time only, ~20 s)…")
+def load_transcriber() -> Transcriber:
+    return Transcriber(_secrets().get("WHISPER_MODEL", DEFAULT_STT_MODEL))
+
+
+def voice_to_text(audio, state_key: str, target_key: str):
+    """Transcribe a new st.audio_input recording into the text area stored at `target_key`."""
+    if audio is None:
+        return
+    data = audio.getvalue()
+    sig = hash(data)
+    if st.session_state.get(state_key) == sig:
+        return
+    st.session_state[state_key] = sig
+    try:
+        with st.spinner("Turning your voice into text…"):
+            text = load_transcriber().transcribe(data)
+    except Exception as e:  # model download / decoding problems shouldn't break the page
+        st.error(f"Sorry, voice input isn't available right now. Please type instead. (`{e}`)")
+        return
+    if text:
+        st.session_state[target_key] = text[:MAX_CHARS]
+        st.toast("🎙️ Transcribed! Check the text, then continue.")
+    else:
+        st.warning("I couldn't hear any speech. Try again a bit closer to the microphone.")
+
+
+def coach_suggestions(risk: float, text: str, key: str):
+    """Show the coach's top techniques for this result."""
+    plan = coach.plan_for(risk, text)
+    st.markdown(ui.section("🧘", "Your coach suggests", "Small, evidence-informed steps that can ease stress"),
+                unsafe_allow_html=True)
+    cols = st.columns(len(plan), gap="medium")
+    for col, tech in zip(cols, plan):
+        with col:
+            st.markdown(ui.technique_card(coach.TECHNIQUES[tech]), unsafe_allow_html=True)
+    if "breathing" in plan:
+        with st.expander("🌬️ Start the guided breathing circle"):
+            st.markdown(ui.breathing_widget(), unsafe_allow_html=True)
+
+
+def save_to_journal(text: str, risk: float, mood: int | None = None):
+    st.session_state.setdefault("journal", [])
+    st.session_state.journal.append(journal.new_entry(text, risk, mood))
 
 
 def chart(fig, height: int):
@@ -114,15 +162,18 @@ with st.sidebar:
     )
     st.markdown(
         f"""<div class="sb-card sos"><b>🆘 In crisis?</b><br>
-Call <b>999</b> (Bangladesh emergency) or Kaan Pete Roi <b>+880 9612-119911</b>.<br>
+Call <a href="tel:999"><b>999</b></a> (Bangladesh emergency) or Kaan Pete Roi
+<a href="tel:+8809612119911"><b>+880 9612-119911</b></a>.<br>
 Elsewhere: <a href="{FIND_A_HELPLINE}" target="_blank">findahelpline.com</a></div>""",
         unsafe_allow_html=True,
     )
-    with st.expander("📞 More helplines"):
+    st.selectbox("🌍 Helplines for", list(RESOURCES), key="country",
+                 help="Support panels show tap-to-call numbers for this country.")
+    with st.expander("📞 All helplines"):
         for country, rows in RESOURCES.items():
             st.markdown(f"**{country}**")
-            for name, number, note in rows:
-                st.markdown(f"- {name}: **{number}**  \n  <small>{note}</small>", unsafe_allow_html=True)
+            for name, number, note, tel in rows:
+                st.markdown(f"- {name}: [**{number}**](tel:{tel})  \n  <small>{note}</small>", unsafe_allow_html=True)
     st.markdown(
         """<div class="sb-card">🔒 <b>Private by design</b><br>Your text is processed in memory and is never
 stored or logged.</div>""",
@@ -155,8 +206,8 @@ struggling, please reach out to someone you trust or a helpline (see the sidebar
     unsafe_allow_html=True,
 )
 
-tab_analyze, tab_batch, tab_perf, tab_about = st.tabs(
-    ["🔍  Analyze text", "📂  Batch analysis", "📊  Model performance", "💡  How it works"]
+tab_analyze, tab_journal, tab_coach, tab_batch, tab_perf, tab_about = st.tabs(
+    ["🔍  Analyze", "📔  Mood journal", "🧘  Coach", "📂  Batch", "📊  Performance", "💡  How it works"]
 )
 
 EXAMPLES = {
@@ -177,7 +228,7 @@ def _set_example(text: str):
 
 
 # --------------------------------------------------------------------------- #
-# Tab 1: Analyze
+# Tab: Analyze
 # --------------------------------------------------------------------------- #
 with tab_analyze:
     st.markdown(ui.section("✍️", "Write something", "A journal entry, a post, a message. Or start from an example."),
@@ -185,6 +236,11 @@ with tab_analyze:
     cols = st.columns(len(EXAMPLES))
     for col, (label, text) in zip(cols, EXAMPLES.items()):
         col.button(label, on_click=_set_example, args=(text,), width="stretch")
+
+    with st.expander("🎙️ Speak instead of typing"):
+        st.caption("Record up to 60 seconds in English. Your voice is transcribed in memory and never stored.")
+        voice_to_text(st.audio_input("Record", key="analyze_audio", label_visibility="collapsed"),
+                      "analyze_audio_sig", "input_text")
 
     text = st.text_area(
         "Your text",
@@ -226,9 +282,9 @@ with tab_analyze:
         risk, crisis = res["risk"], res["crisis"]
         flagged = risk >= threshold
 
-        if crisis:
-            st.markdown("")
-            support_card(crisis=True)
+        st.markdown("")
+        if crisis or risk >= HIGH_RISK:
+            safety_response(risk, crisis, threshold)
 
         st.markdown(ui.section("🎯", "Result"), unsafe_allow_html=True)
         g1, g2 = st.columns([1.15, 1], gap="medium")
@@ -256,9 +312,8 @@ with tab_analyze:
             ))
             fig.update_layout(margin=dict(l=30, r=30, t=30, b=10))
             chart(fig, 262)
-        if flagged and not crisis:
-            with st.expander("💙 Support resources"):
-                support_card()
+        if flagged and not crisis and risk < HIGH_RISK:
+            safety_response(risk, crisis, threshold)
 
         if res["sentences"]:
             st.markdown(ui.section("🧩", "Sentence by sentence", "Which parts of your text carry the signal"),
@@ -280,13 +335,23 @@ with tab_analyze:
         elif explain is False:
             st.caption("Turn on the explanation toggle and analyze again to see which words mattered.")
 
+        if flagged or crisis:
+            coach_suggestions(risk, res["text"], "analyze")
+
         st.markdown("")
-        st.download_button(
+        b1, b2 = st.columns(2, gap="small")
+        b1.download_button(
             "📥 Download full report",
             build_report(res["text"], risk, threshold, res["weights"], res["sentences"], crisis),
             file_name="mindscan_report.txt",
             mime="text/plain",
+            width="stretch",
         )
+        if b2.button("📔 Save to my mood journal", width="stretch", disabled=res.get("saved", False)):
+            save_to_journal(res["text"], risk)
+            res["saved"] = True
+            st.toast("Saved to your journal. Open the Mood journal tab to see your trend.")
+            st.rerun()
     else:
         st.markdown("")
         f1, f2, f3 = st.columns(3, gap="medium")
@@ -299,7 +364,201 @@ with tab_analyze:
 
 
 # --------------------------------------------------------------------------- #
-# Tab 2: Batch
+# Tab: Mood journal
+# --------------------------------------------------------------------------- #
+with tab_journal:
+    st.session_state.setdefault("journal", [])
+    st.markdown(ui.section("📔", "Mood journal",
+                           "Write a few lines each day. MindScan scores the stress in your words and tracks your trend."),
+                unsafe_allow_html=True)
+    st.markdown(
+        '<div class="notice"><span style="font-size:1.1rem;color:#d9b866">🔒</span><div><b>Your journal stays with '
+        "you.</b> Entries live only in this browser tab and are never saved on our server. Use <b>Download backup</b> "
+        "to keep them, and <b>Restore</b> to bring them back next time.</div></div>",
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("🎙️ Dictate your entry"):
+        st.caption("Record up to 60 seconds in English. The text appears in the box below.")
+        voice_to_text(st.audio_input("Record entry", key="journal_audio", label_visibility="collapsed"),
+                      "journal_audio_sig", "journal_text")
+
+    with st.form("journal_form", clear_on_submit=True, border=False):
+        mood = st.select_slider("How are you feeling today?", options=list(journal.MOODS),
+                                format_func=journal.MOODS.get, value=3)
+        jtext = st.text_area("What's on your mind?", key="journal_text", height=140, max_chars=MAX_CHARS,
+                             placeholder="Today I felt… because…")
+        saved = st.form_submit_button("✨ Save entry", type="primary")
+    if saved:
+        if not jtext.strip():
+            st.warning("Write a few words first.")
+        else:
+            with st.spinner("Scoring your entry…"):
+                jr = get_model().risk_score(jtext)
+            save_to_journal(jtext, jr, mood)
+            st.session_state.last_journal = {"text": jtext, "risk": jr, "crisis": detect_crisis_language(jtext)}
+            st.success(f"Saved. Stress signal in this entry: **{jr * 100:.0f}%**")
+
+    last = st.session_state.get("last_journal")
+    if last:
+        safety_response(last["risk"], last["crisis"], threshold)
+        if last["risk"] >= threshold or last["crisis"]:
+            with st.expander("🧘 What might help right now", expanded=bool(last["crisis"])):
+                for tech in coach.plan_for(last["risk"], last["text"])[:2]:
+                    st.markdown(ui.technique_card(coach.TECHNIQUES[tech]), unsafe_allow_html=True)
+
+    entries = st.session_state.journal
+    st.markdown(ui.section("📈", "Your trend", "Average stress and mood over time"), unsafe_allow_html=True)
+    if not entries:
+        st.markdown('<div class="empty"><div class="big">🌱</div><b>No entries yet</b><br>Write your first entry '
+                    "above, restore a backup, or load demo data to see how the charts work.</div>",
+                    unsafe_allow_html=True)
+    else:
+        sm = journal.summary(entries)
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Entries", sm["entries"])
+        m2.metric("Avg stress · 7 days", "—" if sm["avg7"] is None else f"{sm['avg7'] * 100:.0f}%",
+                  None if sm["change"] is None else f"{sm['change'] * 100:+.0f} pts vs last week",
+                  delta_color="inverse")
+        m3.metric("Avg mood · 7 days", "—" if sm["mood7"] is None else f"{sm['mood7']:.1f} / 5")
+        m4.metric("Day streak", f"{sm['streak']} 🔥" if sm["streak"] else "0")
+
+        period = st.segmented_control("View", list(journal.PERIODS), default="Daily", key="journal_period") or "Daily"
+        tr = journal.trend(entries, period)
+        figj = go.Figure()
+        figj.add_hrect(y0=threshold * 100, y1=100, fillcolor="rgba(241,122,140,.06)", line_width=0)
+        if period == "Daily" and len(tr) >= 3:
+            figj.add_trace(go.Scatter(x=tr["period"], y=tr["stress"] * 100, name="Daily stress", mode="markers",
+                                      marker=dict(size=7, color="rgba(243,226,179,.55)"),
+                                      hovertemplate="%{x|%d %b %Y}<br>stress %{y:.0f}%<extra></extra>"))
+            roll = tr.set_index("period")["stress"].rolling("7D").mean() * 100
+            figj.add_trace(go.Scatter(x=roll.index, y=roll.values, name="7-day average", mode="lines",
+                                      line=dict(color=ui.GOLD, width=3.5), fill="tozeroy",
+                                      fillcolor="rgba(217,184,102,.08)",
+                                      hovertemplate="%{x|%d %b %Y}<br>7-day avg %{y:.0f}%<extra></extra>"))
+        else:
+            figj.add_trace(go.Scatter(x=tr["period"], y=tr["stress"] * 100, name="Stress %", mode="lines+markers",
+                                      line=dict(color=ui.GOLD, width=3),
+                                      marker=dict(size=9, color=ui.GOLD, line=dict(color="#0d1020", width=2)),
+                                      fill="tozeroy", fillcolor="rgba(217,184,102,.08)",
+                                      hovertemplate="%{x|%d %b %Y}<br>stress %{y:.0f}%<extra></extra>"))
+        if tr["mood"].notna().any():
+            figj.add_trace(go.Scatter(x=tr["period"], y=tr["mood"], name="Mood (1–5)", yaxis="y2",
+                                      mode="lines", line=dict(color=ui.TEAL, width=2, dash="dot"),
+                                      hovertemplate="%{x|%d %b %Y}<br>mood %{y:.1f}/5<extra></extra>"))
+        figj.update_layout(
+            title=f"{period} stress trend",
+            yaxis=dict(title="Stress %", range=[0, 100]),
+            yaxis2=dict(title="Mood", overlaying="y", side="right", range=[0.5, 5.5], showgrid=False,
+                        tickfont=dict(color=ui.MUTED)),
+            legend=dict(orientation="h", y=-0.22), hovermode="x unified",
+        )
+        chart(figj, 380)
+
+        st.markdown("##### Recent entries")
+        for e in reversed(journal.to_frame(entries).tail(10).to_dict("records")):
+            mood_lbl = journal.MOODS.get(int(e["mood"])) if pd.notna(e["mood"]) else "—"
+            color = ui.ROSE if e["stress"] >= threshold else ui.TEAL
+            st.markdown(
+                f'<div class="srow" style="grid-template-columns:1fr 64px"><div class="stext">'
+                f'<small style="color:#9aa0b4">{pd.Timestamp(e["timestamp"]):%d %b %Y · %H:%M} · {mood_lbl}</small><br>'
+                f'{html.escape(e["text"][:220])}{"…" if len(e["text"]) > 220 else ""}</div>'
+                f'<div class="sval" style="color:{color}">{e["stress"] * 100:.0f}%</div></div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown(ui.section("💾", "Backup & restore"), unsafe_allow_html=True)
+    k1, k2, k3 = st.columns(3, gap="small")
+    k1.download_button("⬇️ Download backup", journal.to_csv(entries), "mindscan_journal.csv", "text/csv",
+                       width="stretch", disabled=not entries)
+    if k2.button("✨ Load demo data", width="stretch"):
+        st.session_state.journal = journal.merge(entries, journal.demo_entries())
+        st.rerun()
+    if k3.button("🗑️ Clear journal", width="stretch", disabled=not entries):
+        st.session_state.journal = []
+        st.session_state.pop("last_journal", None)
+        st.rerun()
+    up_j = st.file_uploader("Restore a backup (mindscan_journal.csv)", type=["csv"], key="journal_upload")
+    if up_j is not None and st.session_state.get("journal_upload_sig") != (up_j.name, up_j.size):
+        try:
+            st.session_state.journal = journal.merge(entries, journal.from_csv(up_j.getvalue()))
+            st.session_state.journal_upload_sig = (up_j.name, up_j.size)
+            st.success("Journal restored.")
+            st.rerun()
+        except Exception as e:
+            st.error(f"Couldn't restore that file: {e}")
+
+
+# --------------------------------------------------------------------------- #
+# Tab: Coach
+# --------------------------------------------------------------------------- #
+def _coach_say(msg: str):
+    """Add a user message and the coach's reply to the conversation."""
+    risk = None
+    if len(msg.split()) >= 4:  # score real sentences, not one-word commands
+        try:
+            risk = get_model().risk_score(msg)
+        except Exception:
+            risk = None
+    r = coach.reply(msg, risk)
+    st.session_state.coach_msgs += [{"role": "user", "text": msg},
+                                    {"role": "assistant", "text": r["text"], "techniques": r["techniques"],
+                                     "crisis": r["crisis"], "risk": risk}]
+
+
+with tab_coach:
+    st.session_state.setdefault("coach_msgs", [])
+    st.markdown(ui.section("🧘", "Your wellbeing coach",
+                           "Quick exercises for stressful moments: breathing, grounding, meditation and sleep"),
+                unsafe_allow_html=True)
+    st.markdown('<div class="coach-note">The coach is a rule-based self-help guide built into MindScan. It is not a '
+                "therapist and doesn't replace professional care. It never sends your messages anywhere.</div>",
+                unsafe_allow_html=True)
+    st.markdown("")
+    quick = [("🌬️ Breathing", "breathing"), ("🌱 Grounding", "grounding"), ("🧘 Meditation", "meditation"),
+             ("😴 Sleep", "sleep"), ("📚 Exam / work", "study_work"), ("🤝 Talk to someone", "connect")]
+    qcols = st.columns(3)
+    for i, (label, tech) in enumerate(quick):
+        if qcols[i % 3].button(label, key=f"coach_q_{tech}", width="stretch"):
+            st.session_state.coach_msgs += [
+                {"role": "user", "text": label.split(" ", 1)[1]},
+                {"role": "assistant", "text": f"Let's do it: **{coach.TECHNIQUES[tech]['title']}**.",
+                 "techniques": [tech], "crisis": [], "risk": None},
+            ]
+
+    if not st.session_state.coach_msgs:
+        last_risk = (st.session_state.get("result") or {}).get("risk")
+        hello = "Hi, I'm here to help you slow down for a moment. How are you feeling right now?"
+        if last_risk is not None and last_risk >= threshold:
+            hello = ("Your last analysis showed a high stress signal. Want to try a 2-minute breathing exercise? "
+                     "Tap 🌬️ Breathing above, or tell me what's going on.")
+        with st.chat_message("assistant", avatar="🧘"):
+            st.markdown(hello)
+
+    for i, m in enumerate(st.session_state.coach_msgs):
+        with st.chat_message(m["role"], avatar="🧘" if m["role"] == "assistant" else "🙂"):
+            st.markdown(m["text"])
+            if m["role"] == "assistant":
+                if m.get("crisis"):
+                    support_card(strong=True)
+                elif m.get("risk") is not None and m["risk"] >= HIGH_RISK:
+                    support_card(strong=False, reason=f"stress score {m['risk'] * 100:.0f}%")
+                for tech in m.get("techniques", []):
+                    st.markdown(ui.technique_card(coach.TECHNIQUES[tech]), unsafe_allow_html=True)
+                    if tech == "breathing":
+                        st.markdown(ui.breathing_widget(), unsafe_allow_html=True)
+
+    msg = st.chat_input("Tell the coach how you feel…", key="coach_input")
+    if msg:
+        _coach_say(msg[:MAX_CHARS])
+        st.rerun()
+    if st.session_state.coach_msgs and st.button("↺ Start a new conversation"):
+        st.session_state.coach_msgs = []
+        st.rerun()
+
+
+# --------------------------------------------------------------------------- #
+# Tab: Batch
 # --------------------------------------------------------------------------- #
 with tab_batch:
     st.markdown(ui.section("📂", "Score many texts at once",
@@ -370,7 +629,7 @@ with tab_batch:
 
 
 # --------------------------------------------------------------------------- #
-# Tab 3: Performance
+# Tab: Performance
 # --------------------------------------------------------------------------- #
 with tab_perf:
     m = metrics_at_threshold(preds["label"], preds["prob_risk"], threshold)
@@ -477,12 +736,12 @@ with tab_perf:
 
 
 # --------------------------------------------------------------------------- #
-# Tab 4: About
+# Tab: About
 # --------------------------------------------------------------------------- #
 with tab_about:
     left, right = st.columns([1.25, 1], gap="large")
     with left:
-        st.markdown(ui.section("⚙️", "How it works", "From your words to an explained score in five steps"),
+        st.markdown(ui.section("⚙️", "How it works", "From your words to an explained score, step by step"),
                     unsafe_allow_html=True)
         st.markdown(
             ui.step(1, "You write", "Any text: a journal entry, a post or a message.")
@@ -492,7 +751,11 @@ with tab_about:
             + ui.step(4, "Explain", "LIME hides words at random, re-scores ~150 variations and fits a simple model "
                       "to see how much each word moved the score.")
             + ui.step(5, "Safety net", "A separate rule-based check looks for crisis language and always shows "
-                      "support resources, whatever the model says."),
+                      "tap-to-call helplines, whatever the model says. Very high stress scores show them too.")
+            + ui.step(6, "Coach & journal", "A built-in, rule-based coach suggests breathing, grounding, meditation and "
+                      "sleep techniques. The mood journal tracks your stress trend; entries stay in your browser.")
+            + ui.step(7, "Voice", "Speak instead of typing: your recording is transcribed by OpenAI's Whisper "
+                      "(tiny English model) running inside the app, then analysed like typed text."),
             unsafe_allow_html=True,
         )
     with right:
@@ -507,7 +770,7 @@ with tab_about:
         st.markdown(ui.section("🛠️", "Tech stack"), unsafe_allow_html=True)
         st.markdown(
             "".join(f'<span class="pill">{t}</span>' for t in
-                    ["PyTorch", "🤗 Transformers", "BERT", "LIME", "Streamlit", "Plotly", "Hugging Face Hub",
+                    ["PyTorch", "🤗 Transformers", "BERT", "Whisper", "LIME", "Streamlit", "Plotly", "Hugging Face Hub",
                      "GitHub Actions"]),
             unsafe_allow_html=True,
         )

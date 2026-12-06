@@ -39,21 +39,25 @@ def detect_crisis_language(text: str) -> list[str]:
 
 # Verified against findahelpline.com (Dec 2026). Numbers can change: the
 # README asks maintainers to re-check them before each release.
+# Each entry: (name, number shown, note, tel: link target)
 RESOURCES = {
     "Bangladesh": [
-        ("National Emergency Service", "999", "Police, ambulance, fire — 24/7"),
-        ("Kaan Pete Roi (emotional support)", "+880 9612-119911", "kaanpeteroi.org"),
-        ("Talk Hope", "+880 9638 881 888", "Free, 24/7"),
-        ("Child Helpline", "1098", "Free and confidential, 24/7"),
+        ("National Emergency Service", "999", "Police, ambulance, fire — 24/7", "999"),
+        ("Kaan Pete Roi (emotional support)", "+880 9612-119911", "kaanpeteroi.org", "+8809612119911"),
+        ("Talk Hope", "+880 9638 881 888", "Free, 24/7", "+8809638881888"),
+        ("Child Helpline", "1098", "Free and confidential, 24/7", "1098"),
     ],
     "United States": [
-        ("988 Suicide & Crisis Lifeline", "Call or text 988", "24/7"),
+        ("988 Suicide & Crisis Lifeline", "Call or text 988", "24/7", "988"),
     ],
     "United Kingdom & Ireland": [
-        ("Samaritans", "116 123", "Free, 24/7"),
+        ("Samaritans", "116 123", "Free, 24/7", "116123"),
     ],
     "India": [
-        ("Tele-MANAS", "14416", "Free, 24/7"),
+        ("Tele-MANAS", "14416", "Free, 24/7", "14416"),
     ],
 }
 FIND_A_HELPLINE = "https://findahelpline.com"
+
+# Stress scores at or above this show helplines immediately (not hidden in an expander).
+HIGH_RISK = 0.90

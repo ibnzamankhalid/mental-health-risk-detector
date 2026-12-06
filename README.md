@@ -28,7 +28,10 @@
 | 🔍 | **Analyze any text.** A fine-tuned BERT model gives a stress probability with an adjustable decision threshold. |
 | 🧩 | **Sentence-by-sentence scores.** See which part of a longer text carries the signal. |
 | 🖍️ | **Explainable AI.** LIME highlights each word in red (toward stress) or blue (away from stress). |
-| 💙 | **Safety net.** A rule-based crisis-language check always shows support resources, whatever the model says. |
+| 💙 | **Crisis support.** Crisis language or a very high stress score (≥ 90%) instantly shows tap-to-call helplines (Bangladesh first, country selector for others), whatever the model says. |
+| 📔 | **Mood journal.** Daily entries with mood + automatic stress score, daily/weekly/monthly trend charts, streaks, CSV backup and restore. Entries never leave the browser session. |
+| 🧘 | **Wellbeing coach.** A private, rule-based coach that suggests box breathing (animated), 5-4-3-2-1 grounding, mindfulness, sleep and study-stress techniques, and answers in a chat. |
+| 🎙️ | **Voice input.** Record instead of typing. Speech is transcribed by Whisper (tiny, English) inside the app and analysed. |
 | 📂 | **Batch mode.** Upload a CSV, score every row, and download the results. |
 | 📊 | **Live model dashboard.** Real test-set metrics, a confusion matrix, ROC, the precision/recall trade-off, calibration and per-community accuracy, all updating as you move the threshold. |
 | 🔒 | **Privacy by design.** Text is processed in memory and never stored. |
@@ -40,6 +43,10 @@
 | Analysis + explanation | Model performance dashboard |
 |---|---|
 | ![analysis](docs/screenshots/analysis.png) | ![performance](docs/screenshots/performance.png) |
+
+| Mood journal | Wellbeing coach |
+|---|---|
+| ![journal](docs/screenshots/journal.png) | ![coach](docs/screenshots/coach.png) |
 
 ![how it works](docs/screenshots/about.png)
 
@@ -122,9 +129,9 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)** for step-by-step instructions (Hugging Fa
 - [ ] REST API (FastAPI) and a Docker image
 - [ ] SHAP or Integrated Gradients explanations next to LIME
 
-## 👥 Team
+## 👤 Author
 
-CSE 445 Machine Learning, Group 9, North South University. *(Add your names and GitHub links here.)*
+Designed, engineered and deployed by **Khalid Ibn Zaman**. The project began as a CSE 445 Machine Learning course project at North South University.
 
 ## 📄 License
 

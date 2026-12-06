@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 import plotly.graph_objects as go
 import plotly.io as pio
@@ -231,6 +232,54 @@ div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] *, div[data-t
 /* any digits that still land in the serif font are shown as normal lining numbers */
 .hero h1, .section-title h3, .feature h4, .footer .brand, .sb-brand { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
 
+
+/* ---------- Crisis panel (v5) ---------- */
+.crisis { border-radius:22px; padding:1.3rem 1.4rem; margin:.6rem 0 1.2rem; color:#ffe4e8;
+  background:radial-gradient(500px 220px at 100% 0%, rgba(241,122,140,.30), transparent 70%), linear-gradient(150deg,#3a1220,#1d1020);
+  border:1px solid rgba(241,122,140,.55); box-shadow:0 18px 50px -24px rgba(241,122,140,.6); }
+.crisis.soft { background:linear-gradient(150deg, rgba(241,122,140,.12), rgba(241,122,140,.04)); border-color:rgba(241,122,140,.35);
+  box-shadow:none; }
+.crisis h4 { margin:0 0 .3rem; padding:0; color:#fff; font-size:1.15rem; font-family:'Manrope', sans-serif !important; font-weight:700; }
+.crisis p { margin:.2rem 0 .8rem; color:#f5d0d6; font-size:.93rem; line-height:1.6; }
+.calls { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap:.6rem; }
+.call { display:flex; align-items:center; gap:.7rem; text-decoration:none !important; padding:.7rem .9rem; border-radius:16px;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); transition:all .2s ease; }
+.call:hover { background:rgba(255,255,255,.12); transform:translateY(-2px); }
+.call .ph { width:38px; height:38px; flex:0 0 38px; border-radius:50%; display:grid; place-items:center; background:#f17a8c; color:#1a0d12;
+  font-size:1rem; }
+.call b { display:block; color:#fff !important; font-size:1rem; font-variant-numeric: lining-nums tabular-nums;
+  font-family:'Manrope', sans-serif !important; }
+.call small { color:#f5d0d6 !important; font-size:.78rem; }
+.crisis .more { margin-top:.8rem; font-size:.85rem; color:#f5d0d6; }
+.crisis .more a { color:#f3e2b3 !important; font-weight:600; }
+
+/* ---------- Breathing circle ---------- */
+.breath { display:flex; flex-direction:column; align-items:center; padding:1.4rem 0 .6rem; }
+.breath .ring { width:170px; height:170px; border-radius:50%; position:relative; display:grid; place-items:center;
+  border:1px solid rgba(217,184,102,.35); }
+.breath .orb { width:70px; height:70px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #f3e2b3, #d9b866 45%, rgba(95,211,196,.55));
+  box-shadow:0 0 40px rgba(217,184,102,.45); animation: box-breath 16s ease-in-out infinite; }
+@keyframes box-breath { 0%{transform:scale(1)} 25%{transform:scale(2.25)} 50%{transform:scale(2.25)} 75%{transform:scale(1)} 100%{transform:scale(1)} }
+.breath .labels { position:relative; height:1.6rem; width:220px; margin-top:1rem; text-align:center; }
+.breath .labels span { position:absolute; left:0; right:0; opacity:0; color:#f3e2b3; font-weight:700; letter-spacing:.2em;
+  text-transform:uppercase; font-size:.85rem; animation: lbl 16s infinite; }
+.breath .labels span:nth-child(2) { animation-delay:4s; } .breath .labels span:nth-child(3) { animation-delay:8s; }
+.breath .labels span:nth-child(4) { animation-delay:12s; }
+@keyframes lbl { 0%{opacity:0} 2%{opacity:1} 23%{opacity:1} 25%{opacity:0} 100%{opacity:0} }
+.breath small { color:#9aa0b4; margin-top:.4rem; }
+
+/* ---------- Technique cards ---------- */
+.tech { background:linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.012)); border:1px solid rgba(217,184,102,.22);
+  border-radius:20px; padding:1.1rem 1.2rem; margin:.4rem 0 .8rem; }
+.tech h4 { margin:0 0 .25rem; padding:0; color:#f5f1e6; font-size:1.05rem; font-family:'Manrope', sans-serif !important; font-weight:700; }
+.tech .why { color:#9aa0b4; font-size:.85rem; margin-bottom:.5rem; }
+.tech ol { margin:.2rem 0 0 1.1rem; padding:0; color:#d9d6e3; font-size:.92rem; line-height:1.65; }
+.tech ol b { color:#f3e2b3; }
+.coach-note { color:#9aa0b4; font-size:.8rem; }
+div[data-testid="stChatMessage"] { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); border-radius:18px; }
+div[data-testid="stAudioInput"] { border-radius:16px; }
+
 /* ---------- Phones & small tablets ---------- */
 @media (max-width: 768px) {
   .block-container { padding: 1rem .9rem 6rem !important; }   /* extra bottom space for Streamlit's hosting badge */
@@ -309,6 +358,43 @@ def result_card(risk: float, threshold: float) -> str:
   <p>{msg} It reflects wording, not a person's mental state.</p>
 </div>"""
 
+
+def crisis_panel(resources: dict, country: str, find_url: str, strong: bool = True, reason: str = "") -> str:
+    """Tap-to-call helpline panel. `strong` = crisis language found; otherwise very high stress."""
+    rows = resources.get(country) or resources["Bangladesh"]
+    calls = "".join(
+        f'<a class="call" href="tel:{html.escape(tel)}"><span class="ph">📞</span>'
+        f"<span><b>{html.escape(num)}</b><small>{html.escape(name)}</small></span></a>"
+        for name, num, _note, tel in rows
+    )
+    if strong:
+        title = "💗 You don't have to face this alone. Please reach out now."
+        body = ("Some of what you wrote sounds really painful. Talking to someone can help right away. "
+                "If you are in immediate danger, call your local emergency number.")
+    else:
+        title = "💛 Your stress level looks very high right now"
+        body = "It may help to talk to someone. These lines are free and confidential."
+    if reason:
+        body += f" <i>({html.escape(reason)})</i>"
+    return (f'<div class="crisis {"" if strong else "soft"}"><h4>{title}</h4><p>{body}</p>'
+            f'<div class="calls">{calls}</div>'
+            f'<div class="more">Not in {html.escape(country)}? Find a free helpline in your country at '
+            f'<a href="{find_url}" target="_blank">findahelpline.com</a>.</div></div>')
+
+
+def breathing_widget() -> str:
+    return ('<div class="breath"><div class="ring"><div class="orb"></div></div>'
+            '<div class="labels"><span>Breathe in</span><span>Hold</span><span>Breathe out</span><span>Hold</span></div>'
+            "<small>4 seconds each · follow the circle for 6 to 8 rounds</small></div>")
+
+
+def technique_card(t: dict) -> str:
+    def fmt(step: str) -> str:
+        return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(step))
+
+    steps = "".join(f"<li>{fmt(st)}</li>" for st in t["steps"])
+    return (f'<div class="tech"><h4>{t["icon"]} {html.escape(t["title"])}</h4>'
+            f'<div class="why">{html.escape(t["why"])}</div><ol>{steps}</ol></div>')
 
 def register_plotly_template() -> None:
     axis = dict(gridcolor=GRID, zerolinecolor=GRID, linecolor="rgba(255,255,255,.12)", automargin=True,
