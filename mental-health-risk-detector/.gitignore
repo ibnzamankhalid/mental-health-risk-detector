@@ -1,0 +1,22 @@
+# Model weights live on the Hugging Face Hub (too big for GitHub)
+mental_health_bert/
+*.safetensors
+*.bin
+
+# Raw dataset (download from the Dreaddit authors)
+data/
+*.csv
+!assets/eval_predictions.csv
+
+# Secrets
+.streamlit/secrets.toml
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store

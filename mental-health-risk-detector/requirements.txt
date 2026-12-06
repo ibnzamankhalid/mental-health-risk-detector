@@ -1,0 +1,12 @@
+# CPU-only PyTorch (much smaller/faster to install on free hosting than the CUDA build)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.4
+transformers>=5.0
+huggingface_hub>=1.0
+streamlit>=1.50
+lime==0.2.0.1
+plotly>=5.20
+pandas>=2.0
+numpy>=1.26
+scikit-learn>=1.3
+reportlab>=4.0
