@@ -112,6 +112,28 @@ div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display:none
   padding:.75rem 1rem; letter-spacing:.03em; box-shadow:0 14px 30px -14px rgba(217,184,102,.9); }
 .stButton > button[kind="primary"] *, button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primary"] * { color:#14121c !important; font-weight:700 !important; }
 .stButton > button[kind="primary"]:hover { color:#14121c; filter:brightness(1.08); }
+/* ALL primary buttons (incl. download buttons, any Streamlit version): solid gold + dark text */
+button[data-testid="stBaseButton-primary"], button[kind="primary"],
+[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"],
+.stDownloadButton button[kind="primary"] {
+  background:linear-gradient(120deg,#c99a2e 0%,#f3d98b 50%,#d4a640 100%) !important; background-color:#d9b866 !important;
+  color:#14121c !important; border:1px solid #f3e2b3 !important; opacity:1 !important; }
+button[data-testid="stBaseButton-primary"] *, button[kind="primary"] * { color:#14121c !important; opacity:1 !important; }
+button[data-testid="stBaseButton-primary"]:hover, button[kind="primary"]:hover { filter:brightness(1.1); color:#14121c !important; }
+/* The PDF report download button: bigger, glowing */
+[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"],
+.stDownloadButton button[kind="primary"] {
+  padding:.8rem 1.1rem !important; min-height:3.2rem; letter-spacing:.02em;
+  box-shadow:0 0 0 3px rgba(217,184,102,.22), 0 14px 32px -12px rgba(217,184,102,.95) !important;
+  animation: dlglow 2.8s ease-in-out infinite; }
+[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"] p,
+.stDownloadButton button[kind="primary"] p { font-size:1.02rem !important; font-weight:800 !important; color:#14121c !important; }
+[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"]:hover,
+.stDownloadButton button[kind="primary"]:hover { transform:translateY(-2px);
+  box-shadow:0 0 0 4px rgba(243,226,179,.4), 0 18px 38px -12px rgba(217,184,102,1) !important; }
+@keyframes dlglow { 0%,100% { box-shadow:0 0 0 3px rgba(217,184,102,.22), 0 14px 32px -12px rgba(217,184,102,.95); }
+  50% { box-shadow:0 0 0 6px rgba(217,184,102,.12), 0 14px 36px -10px rgba(243,226,179,1); } }
+@media (prefers-reduced-motion: reduce) { [data-testid="stDownloadButton"] button { animation:none !important; } }
 
 /* ---------- Cards ---------- */
 .card { background:linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border:1px solid rgba(255,255,255,.08);
