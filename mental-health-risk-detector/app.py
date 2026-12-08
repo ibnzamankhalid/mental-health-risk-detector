@@ -361,7 +361,7 @@ with tab_analyze:
             b1.download_button(
                 "📥 Download report",
                 build_report(res["text"], risk, threshold, res["weights"], res["sentences"], crisis),
-                file_name="mindscan_report.txt", mime="text/plain", width="stretch",
+                file_name="mindscan_report.txt", mime="text/plain", width="stretch", type="primary",
             )
         if b2.button("📔 Save to my mood journal", width="stretch", disabled=res.get("saved", False)):
             save_to_journal(res["text"], risk)

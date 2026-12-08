@@ -112,6 +112,20 @@ div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display:none
   padding:.75rem 1rem; letter-spacing:.03em; box-shadow:0 14px 30px -14px rgba(217,184,102,.9); }
 .stButton > button[kind="primary"] *, button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primary"] * { color:#14121c !important; font-weight:700 !important; }
 .stButton > button[kind="primary"]:hover { color:#14121c; filter:brightness(1.08); }
+/* Primary download buttons (e.g. the PDF report): solid gold, high contrast, gentle glow */
+.stDownloadButton > button[kind="primary"], .stDownloadButton button[data-testid="stBaseButton-primary"] {
+  background:linear-gradient(120deg,#c99a2e 0%,#f3d98b 50%,#d4a640 100%) !important; background-size:200% 100% !important;
+  color:#14121c !important; border:1px solid #f3e2b3 !important; padding:.8rem 1.1rem !important; font-size:1rem !important;
+  letter-spacing:.02em; box-shadow:0 0 0 3px rgba(217,184,102,.18), 0 14px 32px -12px rgba(217,184,102,.95) !important;
+  animation: dlglow 2.8s ease-in-out infinite; }
+.stDownloadButton > button[kind="primary"]:hover, .stDownloadButton button[data-testid="stBaseButton-primary"]:hover {
+  background-position:100% 0 !important; filter:brightness(1.1); transform:translateY(-2px);
+  box-shadow:0 0 0 4px rgba(243,226,179,.35), 0 18px 38px -12px rgba(217,184,102,1) !important; }
+.stDownloadButton > button[kind="primary"]:active { transform:translateY(0); filter:brightness(.97); }
+.stDownloadButton > button[kind="primary"] p { font-size:1rem !important; font-weight:800 !important; }
+@keyframes dlglow { 0%,100% { box-shadow:0 0 0 3px rgba(217,184,102,.18), 0 14px 32px -12px rgba(217,184,102,.95); }
+  50% { box-shadow:0 0 0 6px rgba(217,184,102,.10), 0 14px 36px -10px rgba(243,226,179,1); } }
+@media (prefers-reduced-motion: reduce) { .stDownloadButton > button[kind="primary"] { animation:none; } }
 
 /* ---------- Cards ---------- */
 .card { background:linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border:1px solid rgba(255,255,255,.08);
