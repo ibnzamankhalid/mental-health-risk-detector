@@ -24,7 +24,8 @@ from mh.speech import Transcriber
 
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "assets"
-MAX_CHARS = 5000
+MAX_CHARS = 50000  # long stories are scored in parts (see RiskModel.score_long)
+MAX_SENTENCE_ROWS = 60
 MAX_BATCH_ROWS = 300
 
 st.set_page_config(
@@ -260,22 +261,31 @@ with tab_analyze:
             st.warning("Please write or paste some text first.")
         else:
             model = get_model()
-            with st.spinner("Reading your text…"):
-                risk = model.risk_score(text)
+            n_words = len(text.split())
+            with st.spinner("Reading your text…" if n_words < 300 else
+                            f"Reading your {n_words:,}-word text part by part… (long texts take a little longer)"):
+                scored = model.score_long(text)
+                risk = scored["risk"]
                 sents = split_sentences(text)
                 sent_scores = (
                     list(zip(sents, model.predict_proba(sents)[:, 1].tolist())) if len(sents) > 1 else []
                 )
+            # LIME explains one window of text; for long texts that is the most stressed part
+            focus = max(scored["parts"], key=lambda p: p[1])[0] if scored["long"] else text
             weights = None
             if explain:
                 with st.spinner("Working out which words mattered…"):
-                    weights = lime_explain(text, model.predict_proba)
+                    weights = lime_explain(focus, model.predict_proba)
             st.session_state.result = {
                 "text": text,
                 "risk": risk,
                 "sentences": sent_scores,
                 "weights": weights,
                 "crisis": detect_crisis_language(text),
+                "long": scored["long"],
+                "n_parts": len(scored["parts"]),
+                "n_words": n_words,
+                "focus": focus,
             }
 
     res = st.session_state.get("result")
@@ -313,19 +323,32 @@ with tab_analyze:
             ))
             fig.update_layout(margin=dict(l=30, r=30, t=30, b=10))
             chart(fig, 262)
+        if res.get("long"):
+            st.caption(f"📖 Long text: {res['n_words']:,} words. BERT reads about 90 words at a time, so MindScan "
+                       f"scored your text in {res['n_parts']} parts and combined them (60% the average of all parts "
+                       "+ 40% the most stressed part). Nothing was cut off.")
         if flagged and not crisis and risk < HIGH_RISK:
             safety_response(risk, crisis, threshold)
 
         if res["sentences"]:
-            st.markdown(ui.section("🧩", "Sentence by sentence", "Which parts of your text carry the signal"),
-                        unsafe_allow_html=True)
-            st.markdown(ui.sentence_rows(res["sentences"], threshold), unsafe_allow_html=True)
+            rows = res["sentences"]
+            sub = "Which parts of your text carry the signal"
+            if len(rows) > MAX_SENTENCE_ROWS:
+                keep = sorted(sorted(range(len(rows)), key=lambda i: rows[i][1], reverse=True)[:MAX_SENTENCE_ROWS])
+                rows = [rows[i] for i in keep]
+                sub = (f"The {MAX_SENTENCE_ROWS} sentences with the strongest signal, in reading order "
+                       f"(out of {len(res['sentences']):,})")
+            st.markdown(ui.section("🧩", "Sentence by sentence", sub), unsafe_allow_html=True)
+            st.markdown(ui.sentence_rows(rows, threshold), unsafe_allow_html=True)
 
         if res["weights"]:
             st.markdown(ui.section("🔍", "Why did the model decide this?",
                                    "Red words pushed the score toward stress, blue words away. Hover for weights."),
                         unsafe_allow_html=True)
-            st.markdown(highlight_html(res["text"], res["weights"]), unsafe_allow_html=True)
+            if res.get("long"):
+                st.caption("For long texts the word-level explanation covers the part with the strongest stress "
+                           "signal, shown below.")
+            st.markdown(highlight_html(res.get("focus") or res["text"], res["weights"]), unsafe_allow_html=True)
             toward, away, _ = top_words(res["weights"])
             st.markdown("")
             w1, w2 = st.columns(2, gap="medium")
@@ -340,14 +363,15 @@ with tab_analyze:
             coach_suggestions(risk, res["text"], "analyze")
 
         st.markdown("")
-        b1, b2 = st.columns(2, gap="small")
+        actions = st.container(key="report_actions")
+        b1, b2 = actions.columns(2, gap="small", vertical_alignment="center")
         country = st.session_state.get("country", "Bangladesh")
         pdf_key = (threshold, country)
         if res.get("pdf_key") != pdf_key:
             try:
                 res["pdf"] = build_pdf_report(
                     res["text"], risk, threshold, res["weights"], res["sentences"], crisis,
-                    country=country, metrics=meta,
+                    country=country, metrics=meta, excerpt=res.get("focus") if res.get("long") else None,
                 )
             except Exception:  # never block the user: fall back to the plain-text report
                 res["pdf"] = None

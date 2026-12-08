@@ -69,8 +69,27 @@ class RiskModel:
             out.append(self.torch.softmax(logits, dim=-1).cpu().numpy())
         return np.concatenate(out) if out else np.zeros((0, 2))
 
+    def n_tokens(self, text: str) -> int:
+        return len(self.tokenizer(text, add_special_tokens=True, truncation=False)["input_ids"])
+
+    def score_long(self, text: str) -> dict:
+        """Score text of any length.
+
+        BERT reads at most MAX_LENGTH (128) tokens, the length it was trained with. Longer texts are split
+        into parts of whole sentences (about 90 words each), every part is scored, and the scores are
+        combined with aggregate(). Returns {"risk", "parts": [(part, score), ...], "long": bool}.
+        """
+        if len(text.split()) <= 150 and self.n_tokens(text) <= MAX_LENGTH:  # word check avoids tokenizing huge texts
+            r = float(self.predict_proba([text])[0, 1])
+            return {"risk": r, "parts": [(text, r)], "long": False}
+        parts = chunk_text(text)
+        scores = self.predict_proba(parts)[:, 1].tolist()
+        return {"risk": aggregate(scores, [len(p.split()) for p in parts]), "parts": list(zip(parts, scores)),
+                "long": True}
+
     def risk_score(self, text: str) -> float:
-        return float(self.predict_proba([text])[0, 1])
+        """P(stress) for one text; long texts are scored part by part (see score_long)."""
+        return self.score_long(text)["risk"]
 
 
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -79,3 +98,41 @@ _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 def split_sentences(text: str) -> list[str]:
     """Very small sentence splitter (no extra dependencies)."""
     return [s.strip() for s in _SENT_SPLIT.split(text) if s and s.strip()]
+
+
+PART_WORDS = 90  # ~ 120 BERT tokens, so each part fits the 128-token window
+
+
+def chunk_text(text: str, max_words: int = PART_WORDS) -> list[str]:
+    """Split long text into parts of whole sentences, each at most ~max_words words."""
+    parts, cur, n = [], [], 0
+    for sent in split_sentences(text):
+        words = sent.split()
+        while len(words) > max_words:  # one very long sentence: cut it by words
+            if cur:
+                parts.append(" ".join(cur))
+                cur, n = [], 0
+            parts.append(" ".join(words[:max_words]))
+            words = words[max_words:]
+        if n + len(words) > max_words and cur:
+            parts.append(" ".join(cur))
+            cur, n = [], 0
+        if words:
+            cur.append(" ".join(words))
+            n += len(words)
+    if cur:
+        parts.append(" ".join(cur))
+    return parts or [text]
+
+
+def aggregate(scores: list[float], lengths: list[int]) -> float:
+    """Combine part scores: 60% length-weighted average + 40% the most stressed part.
+
+    A plain average would hide one very stressed passage inside a long, calm story; the max alone
+    would let one sentence decide everything. The blend keeps both in view.
+    """
+    if not scores:
+        return 0.0
+    w = np.asarray(lengths, dtype=float)
+    w = w / w.sum() if w.sum() > 0 else np.full(len(scores), 1 / len(scores))
+    return float(0.6 * np.dot(w, scores) + 0.4 * max(scores))

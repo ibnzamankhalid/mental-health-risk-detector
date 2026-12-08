@@ -120,20 +120,24 @@ button[data-testid="stBaseButton-primary"], button[kind="primary"],
   color:#14121c !important; border:1px solid #f3e2b3 !important; opacity:1 !important; }
 button[data-testid="stBaseButton-primary"] *, button[kind="primary"] * { color:#14121c !important; opacity:1 !important; }
 button[data-testid="stBaseButton-primary"]:hover, button[kind="primary"]:hover { filter:brightness(1.1); color:#14121c !important; }
-/* The PDF report download button: bigger, glowing */
-[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"],
-.stDownloadButton button[kind="primary"] {
-  padding:.8rem 1.1rem !important; min-height:3.2rem; letter-spacing:.02em;
-  box-shadow:0 0 0 3px rgba(217,184,102,.22), 0 14px 32px -12px rgba(217,184,102,.95) !important;
-  animation: dlglow 2.8s ease-in-out infinite; }
-[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"] p,
-.stDownloadButton button[kind="primary"] p { font-size:1.02rem !important; font-weight:800 !important; color:#14121c !important; }
-[data-testid="stDownloadButton"] button[data-testid="stBaseButton-primary"]:hover,
-.stDownloadButton button[kind="primary"]:hover { transform:translateY(-2px);
-  box-shadow:0 0 0 4px rgba(243,226,179,.4), 0 18px 38px -12px rgba(217,184,102,1) !important; }
-@keyframes dlglow { 0%,100% { box-shadow:0 0 0 3px rgba(217,184,102,.22), 0 14px 32px -12px rgba(217,184,102,.95); }
-  50% { box-shadow:0 0 0 6px rgba(217,184,102,.12), 0 14px 36px -10px rgba(243,226,179,1); } }
-@media (prefers-reduced-motion: reduce) { [data-testid="stDownloadButton"] button { animation:none !important; } }
+/* Report actions under a result (Download PDF + Save to journal): a matched pair, same size and shape */
+.st-key-report_actions [data-testid="stDownloadButton"], .st-key-report_actions .stButton,
+.st-key-report_actions [data-testid="stDownloadButton"] > div, .st-key-report_actions .stButton > div { width:100% !important; }
+.st-key-report_actions button {
+  width:100% !important; min-height:3.3rem !important; padding:.55rem 1.2rem !important; border-radius:999px !important;
+  border-width:1.5px !important; border-style:solid !important; transform:none; transition:all .18s ease !important;
+  box-shadow:0 10px 24px -16px rgba(217,184,102,.9) !important; }
+.st-key-report_actions button p, .st-key-report_actions button span { font-size:1rem !important; font-weight:700 !important;
+  letter-spacing:.01em; }
+.st-key-report_actions button[kind="secondary"], .st-key-report_actions button[data-testid="stBaseButton-secondary"] {
+  background:rgba(217,184,102,.13) !important; border-color:#d9b866 !important; color:#f3e2b3 !important; }
+.st-key-report_actions button[kind="secondary"] *, .st-key-report_actions button[data-testid="stBaseButton-secondary"] * {
+  color:#f3e2b3 !important; }
+.st-key-report_actions button[kind="primary"], .st-key-report_actions button[data-testid="stBaseButton-primary"] {
+  border-color:#f3e2b3 !important; }
+.st-key-report_actions button:hover { transform:translateY(-2px); filter:brightness(1.08);
+  box-shadow:0 14px 30px -14px rgba(217,184,102,1) !important; }
+.st-key-report_actions button:disabled { opacity:.6 !important; }
 
 /* ---------- Cards ---------- */
 .card { background:linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); border:1px solid rgba(255,255,255,.08);

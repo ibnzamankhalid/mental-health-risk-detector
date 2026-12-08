@@ -36,6 +36,8 @@ from reportlab.platypus import (
 from . import coach
 from .safety import FIND_A_HELPLINE, RESOURCES
 
+MAX_TEXT_CHARS = 3000  # longer texts show an excerpt in the PDF
+MAX_SENTENCES = 40     # longest sentence table in the PDF
 FONT_DIR = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
 NAVY = colors.HexColor("#10142a")
@@ -289,6 +291,7 @@ def build_pdf_report(
     metrics: dict | None = None,
     creator: str = "Khalid Ibn Zaman",
     when: datetime | None = None,
+    excerpt: str | None = None,
 ) -> bytes:
     _fonts()
     st_ = _styles()
@@ -303,7 +306,18 @@ def build_pdf_report(
     # ---- Summary: gauge + verdict ------------------------------------------------
     verdict = "Elevated stress signal" if flagged else "No elevated stress signal"
     words = len(re.findall(r"\w+", text))
-    n_sent = len(sentences) if sentences else 1
+    # very long texts: show the most stressed part (or the opening) instead of pages of text
+    shown = text
+    if excerpt and excerpt != text:
+        shown = excerpt
+    elif len(text) > MAX_TEXT_CHARS:
+        shown = text[:MAX_TEXT_CHARS].rsplit(" ", 1)[0] + " …"
+    if len(sentences or []) > MAX_SENTENCES:
+        idx = sorted(sorted(range(len(sentences)), key=lambda i: sentences[i][1], reverse=True)[:MAX_SENTENCES])
+        n_all, sentences = len(sentences), [sentences[i] for i in idx]
+    else:
+        n_all = len(sentences or [])
+    n_sent = n_all or 1
     chip = Table([[Paragraph(f'<font color="white"><b>{"◆" if flagged else "◇"}  {verdict.upper()}</b></font>',
                              ParagraphStyle("c", fontName="MS-Sans-Bold", fontSize=7.5, leading=9))]])
     chip.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), accent), ("ROUNDEDCORNERS", [8, 8, 8, 8]),
@@ -343,7 +357,11 @@ def build_pdf_report(
                         '<font backColor="#b5cdf2" color="#0f2f5c"><b> blue </b></font> pushed it away.'
                         if weights else "Word-level explanation was not requested for this report.", st_["small"]),
               Spacer(1, 5),
-              _card(Paragraph(_highlight(text, weights), st_["text"]), bg=colors.white, border=LINE, pad=11, width=W)]
+              _card(Paragraph(_highlight(shown, weights), st_["text"]), bg=colors.white, border=LINE, pad=11, width=W)]
+    if shown is not text:
+        what = ("the part with the strongest stress signal" if excerpt and excerpt != text else "the opening")
+        story += [Spacer(1, 3), Paragraph(f"Your text has {words:,} words. Shown here is {what}; the score covers "
+                                          "the whole text, read in parts of about 90 words.", st_["small"])]
 
     # ---- Word influence -------------------------------------------------------------
     if weights:
@@ -374,7 +392,10 @@ def build_pdf_report(
         t = Table(data, colWidths=[8 * mm, W - 8 * mm - 40 * mm - 16 * mm, 40 * mm, 16 * mm], repeatRows=1)
         t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, -2), 0.4, LINE),
                                ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
-        story += [KeepTogether([Paragraph("Sentence by sentence", st_["h"]), t])]
+        head = "Sentence by sentence"
+        if n_all > len(sentences):
+            head += f' <font size="9" color="#6b7186">(the {len(sentences)} strongest of {n_all:,}, in reading order)</font>'
+        story += [KeepTogether([Paragraph(head, st_["h"]), t])]
 
     # ---- Coach recommendations ----------------------------------------------------
     plan = coach.plan_for(risk, text)[:3]
